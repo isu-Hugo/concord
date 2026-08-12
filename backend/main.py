@@ -3,7 +3,7 @@ import logging
 from fastapi import FastAPI, WebSocket
 from fastapi.staticfiles import StaticFiles
 
-from . import settings, ws
+from . import settings, turn, ws
 
 log = logging.getLogger("concord")
 
@@ -13,6 +13,11 @@ app = FastAPI(title="Concord")
 @app.get("/healthz")
 async def healthz() -> dict:
     return {"status": "ok"}
+
+
+@app.get("/api/turn-credentials")
+async def turn_credentials() -> dict:
+    return {"iceServers": await turn.get_ice_servers()}
 
 
 @app.websocket("/ws")

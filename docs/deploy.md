@@ -40,10 +40,25 @@ conexão direta pode falhar dependendo do NAT (rota simétrica/firewalls).
 
 - LAN: funciona direto, sem TURN.
 - Remotos: necessário um servidor TURN. Como **não é possível abrir portas**
-  no roteador, a solução escolhida é **Cloudflare Calls TURN** (grátis
-  1 TB/mês, anycast global, sem porta aberta). Implementação no milestone
-  `feat/turn`.
+  no roteador, a solução é **Cloudflare Calls TURN** (grátis 1 TB/mês,
+  anycast global, sem porta aberta).
 - Fallback documentado: OpenRelay/Metered (20 GB/mês).
+
+### Configurar TURN (Cloudflare Calls)
+
+1. Crie uma conta Cloudflare grátis e vá em **Realtime (Calls) → TURN**:
+   crie uma **TURN key** (anota `ID` e o secret/token — o secret só é
+   exibido na criação).
+2. No servidor, exporte as variáveis antes do `start.sh`:
+   ```bash
+   export CONCORD_TURN_KEY_ID="<key-id>"
+   export CONCORD_TURN_KEY_SECRET="<key-secret>"
+   ./scripts/start.sh
+   ```
+3. Verifique: `curl http://localhost:8000/api/turn-credentials` deve
+   retornar os `iceServers` com `turn.cloudflare.com` + `username`/`credential`.
+
+Sem essas variáveis, o app usa apenas STUN (funciona em LAN).
 
 ## Limitações conhecidas
 

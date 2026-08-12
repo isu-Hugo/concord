@@ -45,6 +45,6 @@ Veja [`docs/deploy.md`](docs/deploy.md) para detalhes e limites.
 
 - [x] Milestone 1 — esqueleto: salas, presença, chat + histórico SQLite.
 - [x] Milestone 2 — voz: mesh P2P, mute, indicador de fala.
-- [ ] TURN (Cloudflare Calls).
+- [x] Milestone 3 — TURN: Cloudflare Calls com fallback STUN (via `/api/turn-credentials`).
 - [ ] Share de tela (tela + áudio da aba).
 - [ ] Deploy final e validação via túnel.

@@ -1,14 +1,15 @@
-const ICE_SERVERS = [{ urls: "stun:stun.l.google.com:19302" }];
+const DEFAULT_ICE_SERVERS = [{ urls: "stun:stun.l.google.com:19302" }];
 const SPEAKING_THRESHOLD = 18;
 const SPEAKING_INTERVAL_MS = 200;
 
 export class VoiceManager {
-  constructor(socket, { selfId, room, onRemoteStream, onSpeaking }) {
+  constructor(socket, { selfId, room, onRemoteStream, onSpeaking, iceServers }) {
     this.socket = socket;
     this.selfId = selfId;
     this.room = room;
     this.onRemoteStream = onRemoteStream;
     this.onSpeaking = onSpeaking;
+    this.iceServers = iceServers || DEFAULT_ICE_SERVERS;
 
     this.pcs = new Map(); // userId -> RTCPeerConnection
     this.remoteStreams = new Map(); // userId -> MediaStream
@@ -109,6 +110,12 @@ export class VoiceManager {
     });
   }
 
+  setIceServers(iceServers) {
+    if (Array.isArray(iceServers) && iceServers.length) {
+      this.iceServers = iceServers;
+    }
+  }
+
   /* ---- mesh ---- */
 
   ensurePeer(userId) {
@@ -123,7 +130,7 @@ export class VoiceManager {
   }
 
   createPC(userId) {
-    const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+    const pc = new RTCPeerConnection({ iceServers: this.iceServers });
     pc.onicecandidate = (event) => {
       if (event.candidate) {
         this.socket.send({
