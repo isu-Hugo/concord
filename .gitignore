@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# Dados do app
+data/
+
+# Testes
+.pytest_cache/
+tests/_session_test.db
+
+# Editor/OS
+.vscode/
+.idea/
+.DS_Store
