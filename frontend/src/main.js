@@ -1,4 +1,5 @@
 import { ConcordSocket } from "./ws.js";
+import { VoiceManager } from "./voice.js";
 import { chatMessage, el, renderMembers, systemMessage } from "./ui.js";
 
 const joinForm = document.getElementById("join-form");
@@ -8,16 +9,21 @@ const joinError = document.getElementById("join-error");
 const messageList = document.getElementById("message-list");
 const chatForm = document.getElementById("chat-form");
 const chatInput = document.getElementById("chat-input");
-const memberList = document.getElementById("member-list");
 const roomName = document.getElementById("room-name");
 const connectionStatus = document.getElementById("connection-status");
+
+const voiceToggle = document.getElementById("voice-toggle");
+const muteToggle = document.getElementById("mute-toggle");
+const voiceStatus = document.getElementById("voice-status");
 
 const state = {
   socket: null,
   selfId: null,
   room: null,
   members: new Map(),
-  voice: new Set(),
+  voiceSet: new Set(),
+  speaking: new Set(),
+  voice: null, // VoiceManager
 };
 
 joinForm.addEventListener("submit", async (event) => {
@@ -44,6 +50,39 @@ joinForm.addEventListener("submit", async (event) => {
   }
 });
 
+voiceToggle.addEventListener("click", async () => {
+  if (!state.voice) return;
+  if (!state.voice.inVoice) {
+    try {
+      await state.voice.join();
+      voiceStatus.textContent = "";
+      voiceStatus.classList.remove("error");
+      voiceToggle.textContent = "Sair do canal";
+      voiceToggle.classList.add("leave");
+      muteToggle.classList.remove("hidden");
+    } catch (err) {
+      voiceStatus.textContent =
+        err.message === "microfone_indisponivel"
+          ? "Microfone negado ou indisponível."
+          : "Erro ao entrar no canal de voz.";
+      voiceStatus.classList.add("error");
+    }
+  } else {
+    state.voice.leave();
+    voiceToggle.textContent = "Entrar no canal";
+    voiceToggle.classList.remove("leave");
+    muteToggle.classList.add("hidden");
+    muteToggle.textContent = "Mudo";
+    muteToggle.classList.remove("muted");
+  }
+});
+
+muteToggle.addEventListener("click", () => {
+  const muted = state.voice.toggleMute();
+  muteToggle.textContent = muted ? "Não mudo" : "Mudo";
+  muteToggle.classList.toggle("muted", muted);
+});
+
 function wire(socket, room) {
   socket.on("joined", (msg) => {
     state.selfId = msg.self_id;
@@ -52,6 +91,13 @@ function wire(socket, room) {
     chatScreen.classList.remove("hidden");
     chatInput.focus();
 
+    state.voice = new VoiceManager(socket, {
+      selfId: state.selfId,
+      room: msg.room,
+      onRemoteStream: (userId, stream) => renderRemoteStream(userId, stream),
+      onSpeaking: (userId, speaking) => setSpeaking(userId, speaking),
+    });
+
     messageList.textContent = "";
     for (const m of msg.history) messageList.appendChild(chatMessage(m, state.selfId));
     messageList.appendChild(
@@ -59,8 +105,9 @@ function wire(socket, room) {
     );
 
     for (const user of msg.users) state.members.set(user.id, user);
-    state.voice = new Set(msg.voice);
-    renderMembers(msg.users, msg.voice, state.selfId);
+    state.voiceSet = new Set(msg.voice);
+    state.speaking = new Set();
+    refreshPresence();
     chatInput.placeholder = `Mensagem no #${msg.room}`;
   });
 
@@ -80,7 +127,9 @@ function wire(socket, room) {
   socket.on("user-left", (msg) => {
     const user = state.members.get(msg.user.id);
     state.members.delete(msg.user.id);
-    state.voice.delete(msg.user.id);
+    state.voiceSet.delete(msg.user.id);
+    state.speaking.delete(msg.user.id);
+    if (state.voice) state.voice.onPeerLeft(msg.user.id);
     messageList.appendChild(
       systemMessage(`${user ? user.nickname : msg.user.id} saiu da sala.`)
     );
@@ -91,8 +140,36 @@ function wire(socket, room) {
   socket.on("presence", (msg) => {
     state.members.clear();
     for (const u of msg.users) state.members.set(u.id, u);
-    state.voice = new Set(msg.voice);
+    state.voiceSet = new Set(msg.voice);
     refreshPresence();
+  });
+
+  socket.on("voice-joined", (msg) => {
+    if (state.voice) state.voice.onVoiceJoined(msg.members);
+  });
+
+  socket.on("voice-peer-joined", (msg) => {
+    if (state.voice) state.voice.onPeerJoined(msg.user);
+  });
+
+  socket.on("voice-peer-left", (msg) => {
+    if (state.voice) state.voice.onPeerLeft(msg.user_id);
+  });
+
+  socket.on("offer", (msg) => {
+    if (state.voice) state.voice.onOffer(msg.from, msg.sdp);
+  });
+
+  socket.on("answer", (msg) => {
+    if (state.voice) state.voice.onAnswer(msg.from, msg.sdp);
+  });
+
+  socket.on("ice", (msg) => {
+    if (state.voice) state.voice.onIce(msg.from, msg.candidate);
+  });
+
+  socket.on("speaking", (msg) => {
+    setSpeaking(msg.user_id, msg.speaking);
   });
 
   socket.on("error", (msg) => {
@@ -102,6 +179,7 @@ function wire(socket, room) {
   socket.on("close", () => {
     connectionStatus.textContent = "desconectado";
     connectionStatus.className = "status disconnected";
+    if (state.voice) state.voice.closeAll();
   });
 }
 
@@ -115,7 +193,37 @@ chatForm.addEventListener("submit", (event) => {
 });
 
 function refreshPresence() {
-  renderMembers([...state.members.values()], state.voice, state.selfId);
+  renderMembers(
+    [...state.members.values()],
+    state.voiceSet || new Set(),
+    state.selfId,
+    state.speaking || new Set()
+  );
+}
+
+function setSpeaking(userId, speaking) {
+  if (!state.speaking) state.speaking = new Set();
+  if (speaking) state.speaking.add(userId);
+  else state.speaking.delete(userId);
+  refreshPresence();
+}
+
+function renderRemoteStream(userId, stream) {
+  let wrap = document.getElementById(`remote-${userId}`);
+  if (!stream) {
+    if (wrap) wrap.remove();
+    return;
+  }
+  if (!wrap) {
+    wrap = el("div", "voice-tile");
+    wrap.id = `remote-${userId}`;
+    wrap.appendChild(el("div", "voice-tile-name", state.members.get(userId)?.nickname || userId));
+    document.getElementById("voice-tiles").appendChild(wrap);
+  }
+  const audio = wrap.querySelector("audio") || document.createElement("audio");
+  audio.autoplay = true;
+  audio.srcObject = stream;
+  if (!audio.parentElement) wrap.appendChild(audio);
 }
 
 function scrollToBottom() {

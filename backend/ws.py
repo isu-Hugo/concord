@@ -122,19 +122,68 @@ async def _handle_joined(conn: Connection, msg: dict[str, Any]) -> None:
     elif mtype == "voice-join":
         room = store.get_or_create(conn.user.room)
         room.voice.add(conn.user.id)
+        members = [
+            {"id": u.id, "nickname": u.nickname}
+            for u in room.members.values()
+            if u.id in room.voice and u.id != conn.user.id
+        ]
+        await send(conn.ws, {"type": "voice-joined", "members": members})
+        await _broadcast(
+            conn.user.room,
+            {
+                "type": "voice-peer-joined",
+                "user": {"id": conn.user.id, "nickname": conn.user.nickname},
+            },
+            exclude_user_id=conn.user.id,
+        )
         await _broadcast(conn.user.room, _presence(conn.user.room))
     elif mtype == "voice-leave":
         room = store.get_or_create(conn.user.room)
         room.voice.discard(conn.user.id)
+        await _broadcast(
+            conn.user.room, {"type": "voice-peer-left", "user_id": conn.user.id}
+        )
         await _broadcast(conn.user.room, _presence(conn.user.room))
+    elif mtype in ("offer", "answer", "ice"):
+        await _relay(conn, mtype, msg)
+    elif mtype == "speaking":
+        await _broadcast(
+            conn.user.room,
+            {
+                "type": "speaking",
+                "user_id": conn.user.id,
+                "speaking": bool(msg.get("speaking")),
+            },
+        )
     elif mtype == "ping":
         await send(conn.ws, {"type": "pong"})
     else:
-        # Signaling types (offer/answer/ice/screen-*) e demais serão
-        # tratados nos milestones de voz/screen; por ora, resposta de erro.
+        # Tipos de screen share (screen-*) serão tratados no milestone
+        # de screen; por ora, resposta de erro.
         await send(
             conn.ws, {"type": "error", "payload": {"code": "unknown_type", "type": mtype}}
         )
+
+
+async def _relay(conn: Connection, mtype: str, msg: dict[str, Any]) -> None:
+    """Relay de signaling WebRTC entre dois membros da mesma sala."""
+    to_id = msg.get("to")
+    target = _connections.get(to_id) if to_id else None
+    if target is None or target.user is None or target.user.room != conn.user.room:
+        await send(
+            conn.ws,
+            {"type": "error", "payload": {"code": "peer_not_found", "to": to_id}},
+        )
+        return
+    await send(
+        target.ws,
+        {
+            "type": mtype,
+            "from": {"id": conn.user.id, "nickname": conn.user.nickname},
+            "sdp": msg.get("sdp"),
+            "candidate": msg.get("candidate"),
+        },
+    )
 
 
 async def _broadcast(

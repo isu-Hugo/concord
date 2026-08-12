@@ -36,8 +36,9 @@
 
         <div class="section-title">Canal de voz</div>
         <div id="voice-panel" class="voice-panel">
-          <button id="voice-toggle" disabled>Entrar no canal</button>
-          <p class="hint">Disponível no próximo milestone.</p>
+          <button id="voice-toggle">Entrar no canal</button>
+          <button id="mute-toggle" class="hidden">Mudo</button>
+          <p id="voice-status" class="hint"></p>
         </div>
 
         <div class="section-title">Membros</div>
@@ -48,6 +49,8 @@
         <header class="chat-header">
           <span id="connection-status" class="status connected">conectado</span>
         </header>
+
+        <div id="voice-tiles" class="voice-tiles"></div>
 
         <ul id="message-list" class="message-list"></ul>
 

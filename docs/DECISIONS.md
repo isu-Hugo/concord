@@ -68,8 +68,26 @@ Data de início: 2026-08-12
 ## Protocolo WebSocket (JSON) — v1
 
 Tipos de mensagem: `join`, `leave`, `chat`, `voice-join`, `voice-leave`,
-`offer`, `answer`, `ice`, `screen-start`, `screen-stop`, `speaking`.
+`voice-joined`, `voice-peer-joined`, `voice-peer-left`, `offer`, `answer`,
+`ice`, `speaking`, `screen-start`, `screen-stop`, `ping`/`pong`.
 Estrutura base: `{type, room, user, payload}`.
+
+## Canal de voz — mesh P2P (milestone 2)
+
+- **Negociação determinística**: para cada par, quem tem o **menor user-id**
+  cria a `PeerConnection` e envia o `offer`; o outro responde `answer`. Evita
+  conexões duplicadas em joins simultâneos. Não usamos perfect-negotiation.
+- Cada lado adiciona suas próprias tracks de mic antes de criar oferta/resposta;
+  `ontrack` entrega as tracks remotas.
+- `offer`/`answer`/`ice` são relay do servidor com `from` preenchido; o alvo
+  (`to`) precisa estar na mesma sala (senão erro `peer_not_found`).
+- `speaking`: broadcast com `{user_id, speaking}`; client envia apenas em
+  transições (threshold ~18 em frequência média, a cada 200 ms).
+- **ICE servers** nesta fase: apenas `stun:stun.l.google.com:19302` (LAN OK).
+  TURN via Cloudflare Calls entra no milestone `feat/turn`.
+- `voice-joined` (ack ao entrante, com membros atuais) + `voice-peer-joined`/
+  `voice-peer-left` (eventos aos demais) + `presence` (sincronização de estado).
+- **Mute** local: `track.enabled = false` (mantém a conexão).
 
 ## Limitações conhecidas (ver docs/deploy.md)
 
