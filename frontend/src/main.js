@@ -109,6 +109,7 @@ function wire(socket, room) {
     state.speaking = new Set();
     refreshPresence();
     chatInput.placeholder = `Mensagem no #${msg.room}`;
+    scrollToBottom();
   });
 
   socket.on("chat", (msg) => {
