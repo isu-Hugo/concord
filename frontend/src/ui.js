@@ -27,11 +27,12 @@ function timeStr(iso) {
   return d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
 }
 
-export function renderMembers(users, voiceSet, selfId) {
+export function renderMembers(users, voiceSet, selfId, speakingSet = new Set()) {
   const list = document.getElementById("member-list");
   list.textContent = "";
   for (const user of users) {
     const li = el("li");
+    if (speakingSet.has(user.id)) li.classList.add("speaking");
     const inVoice = voiceSet.has(user.id);
     if (inVoice) {
       li.appendChild(el("span", "voice-badge", "\u25C8"));

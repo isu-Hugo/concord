@@ -147,3 +147,108 @@ async def test_ping_pong_heartbeat(server_url):
         await ws.send(json_dumps({"type": "ping"}))
         pong = await recv_until(ws, "pong")
         assert pong["type"] == "pong"
+
+
+async def test_voice_join_announces_members(server_url):
+    async with await open_ws(server_url) as alice:
+        await join(alice, "alice")
+        await alice.send(json_dumps({"type": "voice-join"}))
+        vj = await recv_until(alice, "voice-joined")
+        assert vj["members"] == []
+
+        async with await open_ws(server_url) as bob:
+            await join(bob, "bob")
+            await bob.send(json_dumps({"type": "voice-join"}))
+            vj2 = await recv_until(bob, "voice-joined")
+            assert len(vj2["members"]) == 1
+            assert vj2["members"][0]["nickname"] == "alice"
+
+            peer_joined = await recv_until(alice, "voice-peer-joined")
+            assert peer_joined["user"]["nickname"] == "bob"
+
+
+async def test_voice_leave_broadcasts_peer_left(server_url):
+    async with await open_ws(server_url) as alice:
+        await join(alice, "alice")
+        await alice.send(json_dumps({"type": "voice-join"}))
+        await recv_until(alice, "voice-joined")
+
+        async with await open_ws(server_url) as bob:
+            await join(bob, "bob")
+            await bob.send(json_dumps({"type": "voice-join"}))
+            await recv_until(bob, "voice-joined")
+            await recv_until(alice, "voice-peer-joined")
+
+            await bob.send(json_dumps({"type": "voice-leave"}))
+            left = await recv_until(alice, "voice-peer-left")
+            assert left["user_id"]
+
+
+async def test_offer_answer_ice_relay(server_url):
+    async with await open_ws(server_url) as alice:
+        alice_joined = await join(alice, "alice")
+        alice_id = alice_joined["self_id"]
+
+        async with await open_ws(server_url) as bob:
+            bob_joined = await join(bob, "bob")
+            bob_id = bob_joined["self_id"]
+            await recv_until(alice, "user-joined")
+
+            # bob envia offer para alice
+            await bob.send(
+                json_dumps(
+                    {"type": "offer", "to": alice_id, "sdp": {"type": "offer", "sdp": "FAKE"}}
+                )
+            )
+            offer = await recv_until(alice, "offer")
+            assert offer["from"]["id"] == bob_id
+            assert offer["sdp"]["sdp"] == "FAKE"
+
+            # alice responde answer
+            await alice.send(
+                json_dumps(
+                    {"type": "answer", "to": bob_id, "sdp": {"type": "answer", "sdp": "FAKE2"}}
+                )
+            )
+            answer = await recv_until(bob, "answer")
+            assert answer["from"]["id"] == alice_id
+            assert answer["sdp"]["sdp"] == "FAKE2"
+
+            # alice envia ICE candidate para bob
+            await alice.send(
+                json_dumps(
+                    {
+                        "type": "ice",
+                        "to": bob_id,
+                        "candidate": {"candidate": "candidate:1 1 udp", "sdpMid": "0"},
+                    }
+                )
+            )
+            ice = await recv_until(bob, "ice")
+            assert ice["from"]["id"] == alice_id
+            assert ice["candidate"]["candidate"].startswith("candidate:")
+
+
+async def test_relay_rejects_unknown_peer(server_url):
+    async with await open_ws(server_url) as alice:
+        await join(alice, "alice")
+        await alice.send(json_dumps({"type": "offer", "to": "nao-existe", "sdp": None}))
+        err = await recv_until(alice, "error")
+        assert err["payload"]["code"] == "peer_not_found"
+
+
+async def test_speaking_broadcast(server_url):
+    async with await open_ws(server_url) as alice:
+        await join(alice, "alice")
+        async with await open_ws(server_url) as bob:
+            await join(bob, "bob")
+            await recv_until(alice, "user-joined")
+
+            await bob.send(json_dumps({"type": "speaking", "speaking": True}))
+            sp = await recv_until(alice, "speaking")
+            assert sp["speaking"] is True
+            assert sp["user_id"]
+
+            await bob.send(json_dumps({"type": "speaking", "speaking": False}))
+            sp2 = await recv_until(alice, "speaking")
+            assert sp2["speaking"] is False

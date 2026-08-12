@@ -44,7 +44,7 @@ Veja [`docs/deploy.md`](docs/deploy.md) para detalhes e limites.
 ## Estado
 
 - [x] Milestone 1 — esqueleto: salas, presença, chat + histórico SQLite.
-- [ ] Voz (mesh P2P, mute, indicador de fala).
+- [x] Milestone 2 — voz: mesh P2P, mute, indicador de fala.
 - [ ] TURN (Cloudflare Calls).
 - [ ] Share de tela (tela + áudio da aba).
 - [ ] Deploy final e validação via túnel.
