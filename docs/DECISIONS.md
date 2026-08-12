@@ -1,0 +1,80 @@
+# Decisões do projeto — Concord
+
+Este arquivo é a fonte de verdade das decisões de arquitetura/escopo.
+Manter atualizado a cada nova decisão ou mudança, para que sessões
+futuras tenham o contexto completo sem precisar refazer perguntas.
+
+Data de início: 2026-08-12
+
+## Produto
+
+- Aplicação de chat de texto + canal de voz + compartilhamento de tela
+  com som da aplicação/aba.
+- Nome do projeto: **Concord**.
+
+## Decisões confirmadas (diretamente com o usuário)
+
+1. **Plataforma**: Web (browser). ~~Desktop~~ descartado.
+2. **Backend**: Python com **FastAPI + Uvicorn + SQLite**.
+3. **Escala**: < 20 usuários simultâneos → topologia **WebRTC mesh (P2P)**,
+   sem SFU. Servidor só faz signaling (relay de SDP/ICE) e chat.
+4. **Autenticação**: nenhuma. Entrada com apelido (nickname).
+5. **Persistência**: histórico do chat salvo em **SQLite** (voz/screen efêmeros).
+6. **Frontend**: Vanilla JS. **Desvio do plano inicial**: sem Vite/build-step —
+   ES modules puros servidos estaticamente pelo FastAPI. Motivo: deploy mais
+   simples possível, sem dependência de npm no servidor real.
+7. **Áudio no share de tela**: aceito o limite do browser — `getDisplayMedia`
+   captura tela + áudio da aba (Chrome/Firefox); NÃO captura som de apps
+   externos. Sem workaround de áudio virtual nesta fase.
+8. **Usuários**: mistos — alguns na mesma LAN, outros remotos pela internet.
+9. **Portas no roteador**: NÃO podemos abrir portas. Exclui self-host de coturn.
+
+## Deploy
+
+- Desenvolvido no PC local e rodado no "servidor real" (mesmo PC da casa,
+  8 GB RAM, i5 5ª gen). Mesmo `scripts/start.sh` nos dois ambientes. Sem Docker.
+- Acesso externo via **cloudflared quick tunnel** (`trycloudflare.com`), gratuito:
+  - A **URL muda a cada restart**. O `start.sh` captura a URL nova via
+    endpoint de métricas (`--metrics 127.0.0.1:<porta>` + `GET /quicktunnel`)
+    e a imprime.
+  - Rodar com **`--protocol http2`** (evita bug conhecido do QUIC que derruba
+    o header `Upgrade` de WebSocket → erro 1006).
+  - Client deve implementar **heartbeat ping/pong** (Cloudflare fecha WS ocioso).
+  - O frontend deriva `ws://` vs `wss://` de `window.location` (evita mixed content).
+- O túnel é HTTP entre edge e origem, mas o browser vê HTTPS → secure context
+  satisfeito para `getUserMedia`/`getDisplayMedia`. Acessar via `http://localhost`
+  direto NÃO dá mídia — usar o túnel.
+- Apenas signaling + chat passam pelo túnel (JSON pequeno). Mídia é P2P.
+- Limite do quick tunnel: 200 requests in-flight e sem SSE (não usamos SSE).
+
+## NAT / TURN
+
+- Sem TURN para LAN (P2P direto funciona).
+- Para usuários remotos: **Cloudflare Calls TURN** — 1 TB grátis/mês, sem abrir
+  portas no roteador, anycast global.
+- Credenciais TURN temporárias emitidas pelo backend Python (REST/HMAC com a
+  shared secret da TURN key). A secret nunca vai para o browser.
+- Fallback documentado: OpenRelay/Metered (20 GB/mês).
+- Nota: criar TURN key exige conta Cloudflare grátis (verificar se exige zona
+  ativa no momento da implementação do milestone `feat/turn`).
+
+## Git
+
+- Branches por milestone: `feat/esqueleto`, `feat/voz`, `feat/turn`,
+  `feat/screen`, `feat/deploy`.
+- Merges `--no-ff`. Conventional commits (`feat:`, `fix:`, `docs:`, `test:`, `chore:`).
+- Commits pequenos e descritivos. Documentação é parte do trabalho.
+
+## Protocolo WebSocket (JSON) — v1
+
+Tipos de mensagem: `join`, `leave`, `chat`, `voice-join`, `voice-leave`,
+`offer`, `answer`, `ice`, `screen-start`, `screen-stop`, `speaking`.
+Estrutura base: `{type, room, user, payload}`.
+
+## Limitações conhecidas (ver docs/deploy.md)
+
+- Áudio de apps externos não capturável no browser.
+- URL do túnel muda a cada restart (script imprime; upgrade p/ named tunnel
+  exige domínio próprio).
+- TURN grátis 1 TB/mês (folgado para < 20 usuários voz + share ocasional).
+- Sem SLA no quick tunnel — ok para uso pessoal/time pequeno.
