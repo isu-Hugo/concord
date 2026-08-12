@@ -97,6 +97,9 @@ function wire(socket, room) {
       onRemoteStream: (userId, stream) => renderRemoteStream(userId, stream),
       onSpeaking: (userId, speaking) => setSpeaking(userId, speaking),
     });
+    fetchTurnCredentials().then((iceServers) => {
+      if (iceServers && state.voice) state.voice.setIceServers(iceServers);
+    });
 
     messageList.textContent = "";
     for (const m of msg.history) messageList.appendChild(chatMessage(m, state.selfId));
@@ -225,6 +228,17 @@ function renderRemoteStream(userId, stream) {
   audio.autoplay = true;
   audio.srcObject = stream;
   if (!audio.parentElement) wrap.appendChild(audio);
+}
+
+async function fetchTurnCredentials() {
+  try {
+    const resp = await fetch("/api/turn-credentials");
+    if (!resp.ok) return null;
+    const data = await resp.json();
+    return data.iceServers;
+  } catch {
+    return null;
+  }
 }
 
 function scrollToBottom() {

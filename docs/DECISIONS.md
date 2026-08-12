@@ -89,6 +89,21 @@ Estrutura base: `{type, room, user, payload}`.
   `voice-peer-left` (eventos aos demais) + `presence` (sincronização de estado).
 - **Mute** local: `track.enabled = false` (mantém a conexão).
 
+## TURN / Cloudflare Calls (milestone 3, 2026-08-12)
+
+- O **backend** gera credenciais curtas via API
+  `POST rtc.live.cloudflare.com/v1/turn/keys/{key_id}/credentials/generate-ice-servers`
+  com `Authorization: Bearer {secret}` e `{"ttl": 86400}` (máx. 48h).
+- O browser recebe `iceServers` prontos por `GET /api/turn-credentials`.
+  O secret da TURN key **nunca** vai para o frontend.
+- **Cache**: credenciais são cacheadas no servidor por `ttl - 60s`.
+- **Configuração por env**: `CONCORD_TURN_KEY_ID` + `CONCORD_TURN_KEY_SECRET`.
+  Sem elas, degrada para **STUN-only** (Google) — LAN funciona, remoto pode
+  falhar com NAT restritivo.
+- TTL configurável: `CONCORD_TURN_TTL`.
+- Fallback documentado se a Cloudflare falhar: OpenRelay/Metered (20 GB/mês).
+- Grátis: 1 TB/mês de relé.
+
 ## Limitações conhecidas (ver docs/deploy.md)
 
 - Áudio de apps externos não capturável no browser.
@@ -96,3 +111,5 @@ Estrutura base: `{type, room, user, payload}`.
   exige domínio próprio).
 - TURN grátis 1 TB/mês (folgado para < 20 usuários voz + share ocasional).
 - Sem SLA no quick tunnel — ok para uso pessoal/time pequeno.
+- Sem TURN configurado (`CONCORD_TURN_*` vazios), conexão entre NATs
+  restritivos pode falhar (degrade p/ STUN-only).
