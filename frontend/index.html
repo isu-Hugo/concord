@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Concord</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div id="app">
+
+    <section id="join-screen" class="screen">
+      <form id="join-form" class="join-card">
+        <h1>Concord</h1>
+        <p class="subtitle">Chat de texto, voz e compartilhamento de tela</p>
+        <label>
+          Apelido
+          <input id="nickname" name="nickname" type="text" maxlength="32"
+                 placeholder="seu apelido" required autocomplete="off" />
+        </label>
+        <label>
+          Sala
+          <input id="room" name="room" type="text" maxlength="64"
+                 placeholder="general" value="general" autocomplete="off" />
+        </label>
+        <button type="submit" id="join-btn">Entrar</button>
+        <p id="join-error" class="error hidden"></p>
+      </form>
+    </section>
+
+    <section id="chat-screen" class="screen hidden">
+      <aside class="sidebar">
+        <header class="sidebar-header">
+          <strong id="room-name">general</strong>
+        </header>
+
+        <div class="section-title">Canal de voz</div>
+        <div id="voice-panel" class="voice-panel">
+          <button id="voice-toggle" disabled>Entrar no canal</button>
+          <p class="hint">Disponível no próximo milestone.</p>
+        </div>
+
+        <div class="section-title">Membros</div>
+        <ul id="member-list" class="member-list"></ul>
+      </aside>
+
+      <main class="chat-main">
+        <header class="chat-header">
+          <span id="connection-status" class="status connected">conectado</span>
+        </header>
+
+        <ul id="message-list" class="message-list"></ul>
+
+        <form id="chat-form" class="chat-form">
+          <input id="chat-input" type="text" maxlength="2000"
+                 placeholder="Mensagem no #general" autocomplete="off" />
+          <button type="submit">Enviar</button>
+        </form>
+      </main>
+    </section>
+
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

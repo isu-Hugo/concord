@@ -1,0 +1,194 @@
+:root {
+  --bg: #1e1f22;
+  --bg-alt: #2b2d31;
+  --bg-hover: #35373c;
+  --border: #3f4147;
+  --text: #dbdee1;
+  --text-muted: #949ba4;
+  --accent: #5865f2;
+  --accent-hover: #4752c4;
+  --green: #23a55a;
+  --red: #f23f43;
+  --radius: 6px;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  height: 100vh;
+}
+
+#app { height: 100vh; }
+
+.screen { height: 100vh; }
+.hidden { display: none !important; }
+
+/* ---- Join ---- */
+#join-screen {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.join-card {
+  background: var(--bg-alt);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 32px;
+  width: 100%;
+  max-width: 360px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.join-card h1 { margin: 0; font-size: 28px; }
+.join-card .subtitle { margin: 0; color: var(--text-muted); font-size: 14px; }
+
+.join-card label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.join-card input,
+.chat-form input {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text);
+  padding: 10px;
+  font-size: 14px;
+}
+
+.join-card input:focus,
+.chat-form input:focus { outline: 2px solid var(--accent); }
+
+.join-card button {
+  background: var(--accent);
+  color: white;
+  border: none;
+  border-radius: var(--radius);
+  padding: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.join-card button:hover { background: var(--accent-hover); }
+
+.error { color: var(--red); font-size: 13px; margin: 0; }
+
+/* ---- Layout ---- */
+#chat-screen { display: flex; }
+
+.sidebar {
+  width: 240px;
+  background: var(--bg-alt);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+
+.sidebar-header {
+  padding: 16px;
+  border-bottom: 1px solid var(--border);
+  font-size: 18px;
+}
+
+.section-title {
+  padding: 16px 16px 8px;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-muted);
+}
+
+.voice-panel { padding: 0 16px 8px; display: flex; flex-direction: column; gap: 8px; }
+.voice-panel button {
+  background: var(--green);
+  color: white;
+  border: none;
+  border-radius: var(--radius);
+  padding: 8px;
+  cursor: pointer;
+  font-weight: 600;
+}
+.voice-panel button:disabled { background: var(--bg-hover); color: var(--text-muted); cursor: not-allowed; }
+.voice-panel .hint { margin: 0; font-size: 12px; color: var(--text-muted); }
+
+.member-list {
+  list-style: none;
+  margin: 0;
+  padding: 0 16px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.member-list li {
+  padding: 6px 8px;
+  border-radius: var(--radius);
+  font-size: 14px;
+}
+.member-list li:hover { background: var(--bg-hover); }
+.member-list li .voice-badge { color: var(--green); margin-right: 6px; }
+
+/* ---- Chat ---- */
+.chat-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.chat-header {
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+}
+
+.status { font-size: 12px; }
+.status.connected { color: var(--green); }
+.status.disconnected { color: var(--red); }
+
+.message-list {
+  list-style: none;
+  margin: 0;
+  padding: 16px 20px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.message-list li { margin-bottom: 8px; padding: 6px 8px; border-radius: var(--radius); }
+.message-list li:hover { background: var(--bg-hover); }
+.message-meta { font-size: 12px; color: var(--text-muted); margin-bottom: 2px; }
+.message-author { color: var(--accent); font-weight: 600; }
+.message-system { color: var(--text-muted); font-style: italic; }
+.message-text { font-size: 14px; word-break: break-word; }
+
+.chat-form {
+  display: flex;
+  gap: 8px;
+  padding: 16px 20px;
+  border-top: 1px solid var(--border);
+}
+
+.chat-form input { flex: 1; }
+
+.chat-form button {
+  background: var(--accent);
+  color: white;
+  border: none;
+  border-radius: var(--radius);
+  padding: 0 20px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.chat-form button:hover { background: var(--accent-hover); }
