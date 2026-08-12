@@ -17,7 +17,10 @@ async def healthz() -> dict:
 
 @app.get("/api/turn-credentials")
 async def turn_credentials() -> dict:
-    return {"iceServers": await turn.get_ice_servers()}
+    return {
+        "turn_enabled": turn.turn_enabled(),
+        "iceServers": await turn.get_ice_servers(),
+    }
 
 
 @app.websocket("/ws")

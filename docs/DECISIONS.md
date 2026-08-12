@@ -50,13 +50,18 @@ Data de início: 2026-08-12
 ## NAT / TURN
 
 - Sem TURN para LAN (P2P direto funciona).
-- Para usuários remotos: **Cloudflare Calls TURN** — 1 TB grátis/mês, sem abrir
-  portas no roteador, anycast global.
-- Credenciais TURN temporárias emitidas pelo backend Python (REST/HMAC com a
-  shared secret da TURN key). A secret nunca vai para o browser.
-- Fallback documentado: OpenRelay/Metered (20 GB/mês).
-- Nota: criar TURN key exige conta Cloudflare grátis (verificar se exige zona
-  ativa no momento da implementação do milestone `feat/turn`).
+- **Estado atual (2026-08-12): STUN-only.** O usuário não tem método de
+  pagamento no momento e o Cloudflare Calls exige cartão. O código do TURN
+  (modo Cloudflare) está implementado porém **inativo** — `CONCORD_TURN_*`
+  vazios → `/api/turn-credentials` responde `turn_enabled: false` + STUN.
+- **Ativação futura** (escolha do usuário quando resolver o pagamento):
+  1. **Cloudflare Calls** (já implementado): exportar
+     `CONCORD_TURN_KEY_ID`/`CONCORD_TURN_KEY_SECRET` (1 TB/mês grátis).
+  2. **OpenRelay/Metered static auth** (grátis, sem cartão, 20 GB/mês):
+     precisa do modo `secret` no `turn.py` (gerar HMAC-SHA1 localmente) —
+     não implementado ainda, está documentado como alternativa.
+- Impacto de STUN-only: LAN e maioria das conexões residuais funcionam;
+  NAT simétrico/restritivo e alguns celulares podem não conectar voz/screen.
 
 ## Git
 
@@ -89,7 +94,11 @@ Estrutura base: `{type, room, user, payload}`.
   `voice-peer-left` (eventos aos demais) + `presence` (sincronização de estado).
 - **Mute** local: `track.enabled = false` (mantém a conexão).
 
-## TURN / Cloudflare Calls (milestone 3, 2026-08-12)
+## TURN / Cloudflare Calls (milestone 3, 2026-08-12 — implementado, INATIVO)
+
+> **Importante**: implementado mas **inativo** por falta de método de
+> pagamento no Cloudflare (decisão de 2026-08-12: manter STUN-only por ora).
+> Para ativar, basta configurar as variáveis `CONCORD_TURN_KEY_ID`/`SECRET`.
 
 - O **backend** gera credenciais curtas via API
   `POST rtc.live.cloudflare.com/v1/turn/keys/{key_id}/credentials/generate-ice-servers`
@@ -101,15 +110,17 @@ Estrutura base: `{type, room, user, payload}`.
   Sem elas, degrada para **STUN-only** (Google) — LAN funciona, remoto pode
   falhar com NAT restritivo.
 - TTL configurável: `CONCORD_TURN_TTL`.
-- Fallback documentado se a Cloudflare falhar: OpenRelay/Metered (20 GB/mês).
-- Grátis: 1 TB/mês de relé.
+- Alternativa sem cartão (futura, não implementada): **OpenRelay static auth**
+  — `turn:staticauth.openrelay.metered.ca:80/443`, secret `openrelayprojectsecret`,
+  credenciais HMAC-SHA1 geradas localmente (padrão TURN REST). 20 GB/mês.
+- Grátis: 1 TB/mês de relé (Cloudflare).
 
 ## Limitações conhecidas (ver docs/deploy.md)
 
 - Áudio de apps externos não capturável no browser.
 - URL do túnel muda a cada restart (script imprime; upgrade p/ named tunnel
   exige domínio próprio).
-- TURN grátis 1 TB/mês (folgado para < 20 usuários voz + share ocasional).
 - Sem SLA no quick tunnel — ok para uso pessoal/time pequeno.
-- Sem TURN configurado (`CONCORD_TURN_*` vazios), conexão entre NATs
-  restritivos pode falhar (degrade p/ STUN-only).
+- **STUN-only (TURN adiado)**: conexão entre NATs simétricos/restritivos pode
+  falhar. Ativar TURN quando houver método de pagamento (Cloudflare) ou usar
+  OpenRelay static auth (grátis, sem cartão).

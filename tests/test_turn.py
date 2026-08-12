@@ -28,7 +28,9 @@ async def test_turn_credentials_stun_only_when_unconfigured(server_url, monkeypa
     async with httpx.AsyncClient() as client:
         resp = await client.get(f"{server_url}/api/turn-credentials")
     assert resp.status_code == 200
-    ice = resp.json()["iceServers"]
+    body = resp.json()
+    assert body["turn_enabled"] is False
+    ice = body["iceServers"]
     assert any("stun.l.google.com" in u for s in ice for u in s.get("urls", []))
 
 
@@ -47,6 +49,7 @@ async def test_turn_credentials_calls_cloudflare_and_caches(server_url, monkeypa
         resp2 = await client.get(f"{server_url}/api/turn-credentials")
 
     assert resp1.status_code == 200
+    assert resp1.json()["turn_enabled"] is True
     assert resp1.json()["iceServers"] == FAKE_ICE_SERVERS
     assert resp2.json()["iceServers"] == FAKE_ICE_SERVERS
     assert calls["n"] == 1, "segunda chamada deve vir do cache"
@@ -63,5 +66,7 @@ async def test_turn_credentials_fallback_on_cloudflare_error(server_url, monkeyp
     async with httpx.AsyncClient() as client:
         resp = await client.get(f"{server_url}/api/turn-credentials")
     assert resp.status_code == 200
-    ice = resp.json()["iceServers"]
+    body = resp.json()
+    assert body["turn_enabled"] is True
+    ice = body["iceServers"]
     assert any("stun.l.google.com" in u for s in ice for u in s.get("urls", []))

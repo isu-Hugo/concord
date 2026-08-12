@@ -39,26 +39,41 @@ A mídia WebRTC é P2P e não passa pelo túnel. Para usuários fora da LAN, a
 conexão direta pode falhar dependendo do NAT (rota simétrica/firewalls).
 
 - LAN: funciona direto, sem TURN.
-- Remotos: necessário um servidor TURN. Como **não é possível abrir portas**
-  no roteador, a solução é **Cloudflare Calls TURN** (grátis 1 TB/mês,
-  anycast global, sem porta aberta).
-- Fallback documentado: OpenRelay/Metered (20 GB/mês).
+- Remotos: conexões diretas resolvem na maioria das redes residenciais, mas
+  **NAT simétrico/restritivo e alguns celulares podem não conectar** sem TURN.
 
-### Configurar TURN (Cloudflare Calls)
+### Estado atual: STUN-only (TURN adiado)
 
-1. Crie uma conta Cloudflare grátis e vá em **Realtime (Calls) → TURN**:
-   crie uma **TURN key** (anota `ID` e o secret/token — o secret só é
-   exibido na criação).
-2. No servidor, exporte as variáveis antes do `start.sh`:
+O usuário não tem método de pagamento no momento e o **Cloudflare Calls exige
+cartão** para ativar. Decisão: manter STUN-only por enquanto. O código do TURN
+está pronto e inativo — o endpoint responde `{"turn_enabled": false}`.
+
+Verifique com:
+```bash
+curl http://localhost:8000/api/turn-credentials
+# => {"turn_enabled":false,"iceServers":[{"urls":["stun:stun.l.google.com:19302"]}]}
+```
+
+### Ativar TURN depois (quando houver pagamento)
+
+Cloudflare Calls (já implementado):
+
+1. Crie uma conta Cloudflare e vá em **Realtime (Calls) → TURN**: crie uma
+   **TURN key** (anota `ID` e o secret — o secret só é exibido na criação).
+2. Exporte antes do `start.sh`:
    ```bash
    export CONCORD_TURN_KEY_ID="<key-id>"
    export CONCORD_TURN_KEY_SECRET="<key-secret>"
    ./scripts/start.sh
    ```
-3. Verifique: `curl http://localhost:8000/api/turn-credentials` deve
-   retornar os `iceServers` com `turn.cloudflare.com` + `username`/`credential`.
+3. Confira: `curl http://localhost:8000/api/turn-credentials` deve retornar
+   `turn_enabled: true` e os `iceServers` com `turn.cloudflare.com`.
 
-Sem essas variáveis, o app usa apenas STUN (funciona em LAN).
+Alternativa sem cartão (futura, precisa de um modo `secret` no turn.py):
+**OpenRelay static auth** — `turn:staticauth.openrelay.metered.ca:80/443`,
+secret `openrelayprojectsecret`, credenciais HMAC-SHA1 (padrão TURN REST)
+geradas localmente, 20 GB/mês. Cuidado: servidor compartilhado e com
+indisponibilidade relatada — bom como fallback, não como produção.
 
 ## Limitações conhecidas
 
@@ -74,5 +89,5 @@ Sem essas variáveis, o app usa apenas STUN (funciona em LAN).
 |---|---|---|
 | WS não conecta (erro 1006, sem `open`) | protocolo QUIC no túnel | garantir `--protocol http2` no cloudflared |
 | Página abre mas mic/tela falham | acesso por HTTP (não secure) | usar a URL HTTPS do túnel ou `http://localhost` |
-| Voz/share não conectam entre remotos | NAT sem TURN | concluir milestone `feat/turn` (Cloudflare Calls) |
+| Voz/share não conectam entre remotos | NAT simétrico sem TURN (STUN-only) | tentar rede diferente; ativar TURN quando houver cartão (ver seção TURN) |
 | URL antiga não responde | túnel reiniciado | rodar `start.sh` de novo e compartilhar a URL nova |
