@@ -62,6 +62,7 @@ voiceToggle.addEventListener("click", async () => {
       voiceToggle.classList.add("leave");
       muteToggle.classList.remove("hidden");
       shareToggle.classList.remove("hidden");
+      startDiag();
     } catch (err) {
       voiceStatus.textContent =
         err.message === "microfone_indisponivel"
@@ -78,6 +79,8 @@ voiceToggle.addEventListener("click", async () => {
     muteToggle.classList.remove("muted");
     shareToggle.classList.add("hidden");
     syncShareButton(false);
+    stopDiag();
+    document.getElementById("diag-stats").textContent = "";
   }
 });
 
@@ -228,6 +231,7 @@ function wire(socket, room) {
   socket.on("close", () => {
     connectionStatus.textContent = "desconectado";
     connectionStatus.className = "status disconnected";
+    stopDiag();
     if (state.voice) state.voice.closeAll();
   });
 }
@@ -302,6 +306,52 @@ function syncShareButton(sharing) {
     ? "Parar compartilhamento"
     : "Compartilhar tela";
   shareToggle.classList.toggle("live", sharing);
+}
+
+let diagTimer = null;
+
+function startDiag() {
+  stopDiag();
+  diagTimer = setInterval(async () => {
+    if (!state.voice || !state.voice.inVoice) return;
+    const report = await state.voice.getStatsReport();
+    renderDiag(report);
+  }, 2000);
+}
+
+function stopDiag() {
+  if (diagTimer) {
+    clearInterval(diagTimer);
+    diagTimer = null;
+  }
+}
+
+function renderDiag(report) {
+  const box = document.getElementById("diag-stats");
+  if (!box) return;
+  if (!report.length) {
+    box.textContent = "sem conexões ativas";
+    return;
+  }
+  box.textContent = "";
+  for (const peer of report) {
+    const line = el("div", "diag-line");
+    const name = state.members.get(peer.userId)?.nickname || peer.userId;
+    if (peer.error) {
+      line.textContent = `${name} [${peer.kind}]: erro getStats`;
+    } else {
+      const pair = peer.candidatePair || "—";
+      const pairCls = pair.includes("host") ? "host" : pair.includes("relay") || pair.includes("srflx") ? "srflx" : "";
+      const pairSpan = el("span", pairCls, pair);
+      const jitter = peer.jitter != null ? (peer.jitter * 1000).toFixed(1) + "ms" : "—";
+      const loss = peer.packetLoss != null ? peer.packetLoss + "pkts" : "—";
+      const rtt = peer.rtt != null ? (peer.rtt * 1000).toFixed(0) + "ms" : "—";
+      line.appendChild(el("span", null, `[${peer.kind}] ${name}: `));
+      line.appendChild(pairSpan);
+      line.appendChild(el("span", null, ` | jitter ${jitter} | perda ${loss} | RTT ${rtt}`));
+    }
+    box.appendChild(line);
+  }
 }
 
 async function fetchTurnCredentials() {

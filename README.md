@@ -47,5 +47,6 @@ Veja [`docs/deploy.md`](docs/deploy.md) para detalhes e limites.
 - [x] Milestone 2 — voz: mesh P2P, mute, indicador de fala.
 - [x] Milestone 3 — TURN: Cloudflare Calls implementado porém **inativo**
       (STUN-only por ora; ativação exige método de pagamento — ver `docs/deploy.md`).
-- [ ] Share de tela (tela + áudio da aba).
+- [x] Milestone 4 — share de tela: mesh P2P com áudio da aba, PCs separados,
+      sinalização com `kind: screen`.
 - [ ] Deploy final e validação via túnel.

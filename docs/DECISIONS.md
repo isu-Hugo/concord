@@ -115,6 +115,37 @@ Estrutura base: `{type, room, user, payload}`.
   credenciais HMAC-SHA1 geradas localmente (padrão TURN REST). 20 GB/mês.
 - Grátis: 1 TB/mês de relé (Cloudflare).
 
+## Screen share — mesh P2P (milestone 4, 2026-08-12 — implementado)
+
+- **Captura**: `getDisplayMedia({video: true, audio: true})` — tela + áudio da
+  aba (Chrome/Firefox). Áudio de apps externos é limite do browser (decisão #7).
+- **PCs separados por peer**: mapa `screenPcs` (userId → RTCPeerConnection),
+  independente dos PCs de voz (`pcs`). O compartilhador é o **initiator** e
+  cria o `offer` de tela para cada peer do canal de voz; os receptores usam
+  `onScreenStart`/`onScreenOffer` para criar o PC e responder `answer`.
+- **Sinalização com `kind`**: `offer`/`answer`/`ice` ganham `kind: "screen"`
+  (default `"voice"`). O backend apenas relaya o campo; o client despacha para
+  `onScreen*` conforme o `kind`.
+- **Protocolo**: `screen-start` (broadcast excluindo remetente, exige estar no
+  canal de voz — senão `not_in_voice`), `screen-stop` (broadcast ao sair do
+  canal, parar o share, ou desconectar). O remetente só recebe o `stop` local
+  do own `onShareStateChange`.
+- **Tile local**: `video.muted = true` (evita eco do próprio share).
+- **Falhas**: se o `connectionState` cair para `failed`/`closed`, fecha o peer.
+
+## Diagnóstico WebRTC na LAN (milestone 4.5, 2026-08-12)
+
+- **Sintoma reportado**: voz picotada em 2 abas no mesmo PC, via Wi-Fi.
+- **Hipótese descartada primeiro**: o TURN não entra na LAN (host candidate
+  sempre ganha; TURN é relé apenas quando P2P direto falha). O commit de TURN
+  não alterou codec/banda vazia — só tornou `iceServers` configurável.
+- **Medida adotada**: painel discreto **"Diagnóstico WebRTC"** no sidebar
+  (`<details>`), atualizado a cada 2 s via `getStats()` enquanto estiver no
+  canal de voz. Por peer mostra: tipo do candidatePair selecionado
+  (`host`/`srflx`/`relay` — verde/ambar), `jitter`, `packetLoss` e `RTT`.
+- **Uso**: abrir as 2 abas na LAN, comparar com/sem fones e com/sem share para
+  isolar o culpado real (loop de áudio entre abas, CPU de encode, ou rede).
+
 ## Limitações conhecidas (ver docs/deploy.md)
 
 - Áudio de apps externos não capturável no browser.

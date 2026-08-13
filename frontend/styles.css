@@ -126,6 +126,16 @@ body {
 #mute-toggle.muted { background: var(--red); }
 #share-toggle.live { background: var(--red); }
 .voice-panel .hint { margin: 0; font-size: 12px; color: var(--text-muted); }
+
+.diag-panel {
+  padding: 8px 16px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.diag-panel summary { cursor: pointer; }
+.diag-stats { margin-top: 6px; white-space: pre-wrap; font-family: ui-monospace, monospace; }
+.diag-stats .host { color: var(--green); }
+.diag-stats .srflx, .diag-stats .relay { color: #f0b232; }
 .voice-panel .hint.error { color: var(--red); }
 
 .member-list {

@@ -403,4 +403,63 @@ export class VoiceManager {
   reportShareState(sharing) {
     if (this.onShareStateChange) this.onShareStateChange(sharing);
   }
+
+  /* ---- diagnóstico ---- */
+
+  async getStatsReport() {
+    const out = [];
+    for (const userId of this.pcs.keys()) {
+      const pc = this.pcs.get(userId);
+      if (pc && typeof pc.getStats === "function") {
+        try {
+          const stats = await pc.getStats();
+          out.push({ userId, kind: "voice", ...extractPeerStats(stats) });
+        } catch {
+          out.push({ userId, kind: "voice", error: true });
+        }
+      }
+    }
+    for (const [userId, pc] of this.screenPcs) {
+      if (pc && typeof pc.getStats === "function") {
+        try {
+          const stats = await pc.getStats();
+          out.push({ userId, kind: "screen", ...extractPeerStats(stats) });
+        } catch {
+          out.push({ userId, kind: "screen", error: true });
+        }
+      }
+    }
+    return out;
+  }
+}
+
+function extractPeerStats(stats) {
+  const result = { candidatePair: null, jitter: null, packetLoss: null, rtt: null };
+  let inbound = null;
+  for (const report of stats.values()) {
+    if (report.type === "inbound-rtp" && report.kind === "audio") {
+      inbound = report;
+    } else if (report.type === "transport" && report.selectedCandidatePairId) {
+      result.candidatePair = report.selectedCandidatePairId;
+    }
+  }
+  const pairId = result.candidatePair;
+  if (pairId) {
+    const pair = stats.get(pairId);
+    if (pair) {
+      const local = pair.localCandidateId && stats.get(pair.localCandidateId);
+      const remote = pair.remoteCandidateId && stats.get(pair.remoteCandidateId);
+      const type =
+        (local && local.candidateType) === (remote && remote.candidateType)
+          ? local && local.candidateType
+          : ((local && local.candidateType) || "?") + "/" + ((remote && remote.candidateType) || "?");
+      result.candidatePair = `${pair.state} (${type})`;
+    }
+  }
+  if (inbound) {
+    result.jitter = inbound.jitter;
+    result.packetLoss = inbound.packetsLost;
+    result.rtt = inbound.roundTripTime;
+  }
+  return result;
 }
