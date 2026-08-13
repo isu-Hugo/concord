@@ -252,3 +252,152 @@ async def test_speaking_broadcast(server_url):
             await bob.send(json_dumps({"type": "speaking", "speaking": False}))
             sp2 = await recv_until(alice, "speaking")
             assert sp2["speaking"] is False
+
+
+async def test_relay_forwards_kind(server_url):
+    async with await open_ws(server_url) as alice:
+        alice_joined = await join(alice, "alice")
+        alice_id = alice_joined["self_id"]
+
+        async with await open_ws(server_url) as bob:
+            bob_joined = await join(bob, "bob")
+            bob_id = bob_joined["self_id"]
+            await recv_until(alice, "user-joined")
+
+            await bob.send(
+                json_dumps(
+                    {
+                        "type": "ice",
+                        "to": alice_id,
+                        "kind": "screen",
+                        "candidate": {"candidate": "candidate:screen", "sdpMid": "0"},
+                    }
+                )
+            )
+            ice = await recv_until(alice, "ice")
+            assert ice["kind"] == "screen"
+
+            await bob.send(
+                json_dumps(
+                    {
+                        "type": "offer",
+                        "to": alice_id,
+                        "kind": "screen",
+                        "sdp": {"type": "offer", "sdp": "SCREEN"},
+                    }
+                )
+            )
+            offer = await recv_until(alice, "offer")
+            assert offer["kind"] == "screen"
+            assert offer["sdp"]["sdp"] == "SCREEN"
+
+            # sem kind explícito, o default deve ser "voice"
+            await bob.send(
+                json_dumps(
+                    {"type": "offer", "to": alice_id, "sdp": {"type": "offer", "sdp": "VOZ"}}
+                )
+            )
+            offer2 = await recv_until(alice, "offer")
+            assert offer2["kind"] == "voice"
+            assert offer2["sdp"]["sdp"] == "VOZ"
+
+
+async def test_screen_start_requires_voice(server_url):
+    async with await open_ws(server_url) as alice:
+        await join(alice, "alice")
+        await alice.send(json_dumps({"type": "screen-start"}))
+        err = await recv_until(alice, "error")
+        assert err["payload"]["code"] == "not_in_voice"
+
+
+async def test_screen_start_broadcast_excludes_sender(server_url):
+    async with await open_ws(server_url) as alice:
+        alice_joined = await join(alice, "alice")
+        alice_id = alice_joined["self_id"]
+        await alice.send(json_dumps({"type": "voice-join"}))
+        await recv_until(alice, "voice-joined")
+
+        async with await open_ws(server_url) as bob:
+            bob_joined = await join(bob, "bob")
+            bob_id = bob_joined["self_id"]
+            await recv_until(alice, "user-joined")
+            await bob.send(json_dumps({"type": "voice-join"}))
+            await recv_until(bob, "voice-joined")
+            await recv_until(alice, "voice-peer-joined")
+
+            await alice.send(json_dumps({"type": "screen-start"}))
+            screen_start = await recv_until(bob, "screen-start")
+            assert screen_start["user"]["id"] == alice_id
+
+            # remetente NÃO deve receber o próprio screen-start:
+            # o próximo broadcast para alice deve ser o chat, sem screen-start antes
+            await bob.send(json_dumps({"type": "chat", "text": "barreira"}))
+            nxt = await recv_until(alice, "chat")
+            assert nxt["text"] == "barreira"
+
+
+async def test_screen_stop_on_voice_leave_and_disconnect(server_url):
+    async with await open_ws(server_url) as alice:
+        alice_joined = await join(alice, "alice")
+        alice_id = alice_joined["self_id"]
+        await alice.send(json_dumps({"type": "voice-join"}))
+        await recv_until(alice, "voice-joined")
+
+        async with await open_ws(server_url) as bob:
+            bob_joined = await join(bob, "bob")
+            bob_id = bob_joined["self_id"]
+            await recv_until(alice, "user-joined")
+            await bob.send(json_dumps({"type": "voice-join"}))
+            await recv_until(bob, "voice-joined")
+            await recv_until(alice, "voice-peer-joined")
+
+            await alice.send(json_dumps({"type": "screen-start"}))
+            await recv_until(bob, "screen-start")
+
+            await alice.send(json_dumps({"type": "voice-leave"}))
+            stop = await recv_until(bob, "screen-stop")
+            assert stop["user_id"] == alice_id
+
+
+async def test_screen_stop_broadcast_on_stop(server_url):
+    async with await open_ws(server_url) as alice:
+        alice_joined = await join(alice, "alice")
+        alice_id = alice_joined["self_id"]
+        await alice.send(json_dumps({"type": "voice-join"}))
+        await recv_until(alice, "voice-joined")
+
+        async with await open_ws(server_url) as bob:
+            await join(bob, "bob")
+            await recv_until(alice, "user-joined")
+            await bob.send(json_dumps({"type": "voice-join"}))
+            await recv_until(bob, "voice-joined")
+            await recv_until(alice, "voice-peer-joined")
+
+            await alice.send(json_dumps({"type": "screen-start"}))
+            await recv_until(bob, "screen-start")
+
+            await alice.send(json_dumps({"type": "screen-stop"}))
+            stop = await recv_until(bob, "screen-stop")
+            assert stop["user_id"] == alice_id
+
+
+async def test_screen_stop_on_disconnect(server_url):
+    async with await open_ws(server_url) as bob:
+        await join(bob, "bob")
+        await bob.send(json_dumps({"type": "voice-join"}))
+        await recv_until(bob, "voice-joined")
+
+        alice = await open_ws(server_url)  # alice será fechada manualmente
+        alice_joined = await join(alice, "alice")
+        await recv_until(bob, "user-joined")
+        await alice.send(json_dumps({"type": "voice-join"}))
+        await recv_until(alice, "voice-joined")
+        await recv_until(bob, "voice-peer-joined")
+
+        await alice.send(json_dumps({"type": "screen-start"}))
+        await recv_until(bob, "screen-start")
+
+        # alice desconecta; bob deve receber screen-stop
+        await alice.close()
+        stop = await recv_until(bob, "screen-stop")
+        assert stop["user_id"]

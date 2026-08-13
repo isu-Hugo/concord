@@ -14,6 +14,7 @@ const connectionStatus = document.getElementById("connection-status");
 
 const voiceToggle = document.getElementById("voice-toggle");
 const muteToggle = document.getElementById("mute-toggle");
+const shareToggle = document.getElementById("share-toggle");
 const voiceStatus = document.getElementById("voice-status");
 
 const state = {
@@ -60,6 +61,7 @@ voiceToggle.addEventListener("click", async () => {
       voiceToggle.textContent = "Sair do canal";
       voiceToggle.classList.add("leave");
       muteToggle.classList.remove("hidden");
+      shareToggle.classList.remove("hidden");
     } catch (err) {
       voiceStatus.textContent =
         err.message === "microfone_indisponivel"
@@ -74,6 +76,8 @@ voiceToggle.addEventListener("click", async () => {
     muteToggle.classList.add("hidden");
     muteToggle.textContent = "Mudo";
     muteToggle.classList.remove("muted");
+    shareToggle.classList.add("hidden");
+    syncShareButton(false);
   }
 });
 
@@ -81,6 +85,28 @@ muteToggle.addEventListener("click", () => {
   const muted = state.voice.toggleMute();
   muteToggle.textContent = muted ? "Não mudo" : "Mudo";
   muteToggle.classList.toggle("muted", muted);
+});
+
+shareToggle.addEventListener("click", async () => {
+  if (!state.voice) return;
+  if (!state.voice.inVoice) {
+    voiceStatus.textContent = "Entre no canal de voz antes de compartilhar.";
+    voiceStatus.classList.add("error");
+    return;
+  }
+  if (state.voice.sharing) {
+    state.voice.stopShare();
+    return;
+  }
+  try {
+    await state.voice.startShare();
+  } catch (err) {
+    voiceStatus.textContent =
+      err && err.name === "NotAllowedError"
+        ? "Compartilhamento de tela negado."
+        : "Erro ao compartilhar tela.";
+    voiceStatus.classList.add("error");
+  }
 });
 
 function wire(socket, room) {
@@ -95,6 +121,8 @@ function wire(socket, room) {
       selfId: state.selfId,
       room: msg.room,
       onRemoteStream: (userId, stream) => renderRemoteStream(userId, stream),
+      onScreenStream: (userId, stream) => renderScreenTile(userId, stream),
+      onShareStateChange: (sharing) => syncShareButton(sharing),
       onSpeaking: (userId, speaking) => setSpeaking(userId, speaking),
     });
     fetchTurnCredentials().then((iceServers) => {
@@ -160,16 +188,33 @@ function wire(socket, room) {
     if (state.voice) state.voice.onPeerLeft(msg.user_id);
   });
 
+  socket.on("screen-start", (msg) => {
+    if (state.voice) state.voice.onScreenStart(msg.user);
+  });
+
+  socket.on("screen-stop", (msg) => {
+    if (state.voice) state.voice.onScreenStop(msg.user_id);
+  });
+
   socket.on("offer", (msg) => {
-    if (state.voice) state.voice.onOffer(msg.from, msg.sdp);
+    if (state.voice) {
+      if (msg.kind === "screen") state.voice.onScreenOffer(msg.from, msg.sdp);
+      else state.voice.onOffer(msg.from, msg.sdp);
+    }
   });
 
   socket.on("answer", (msg) => {
-    if (state.voice) state.voice.onAnswer(msg.from, msg.sdp);
+    if (state.voice) {
+      if (msg.kind === "screen") state.voice.onScreenAnswer(msg.from, msg.sdp);
+      else state.voice.onAnswer(msg.from, msg.sdp);
+    }
   });
 
   socket.on("ice", (msg) => {
-    if (state.voice) state.voice.onIce(msg.from, msg.candidate);
+    if (state.voice) {
+      if (msg.kind === "screen") state.voice.onScreenIce(msg.from, msg.candidate);
+      else state.voice.onIce(msg.from, msg.candidate);
+    }
   });
 
   socket.on("speaking", (msg) => {
@@ -228,6 +273,35 @@ function renderRemoteStream(userId, stream) {
   audio.autoplay = true;
   audio.srcObject = stream;
   if (!audio.parentElement) wrap.appendChild(audio);
+}
+
+function renderScreenTile(userId, stream) {
+  const container = document.getElementById("screen-tiles");
+  if (!stream) {
+    const wrap = document.getElementById(`screen-${userId}`);
+    if (wrap) wrap.remove();
+    return;
+  }
+  let wrap = document.getElementById(`screen-${userId}`);
+  if (!wrap) {
+    wrap = el("div", "screen-tile");
+    wrap.id = `screen-${userId}`;
+    wrap.appendChild(el("div", "screen-tile-name", state.members.get(userId)?.nickname || userId));
+    container.appendChild(wrap);
+  }
+  const video = wrap.querySelector("video") || document.createElement("video");
+  video.autoplay = true;
+  video.muted = userId === state.selfId;
+  video.srcObject = stream;
+  if (!video.parentElement) wrap.appendChild(video);
+}
+
+function syncShareButton(sharing) {
+  if (!shareToggle) return;
+  shareToggle.textContent = sharing
+    ? "Parar compartilhamento"
+    : "Compartilhar tela";
+  shareToggle.classList.toggle("live", sharing);
 }
 
 async function fetchTurnCredentials() {

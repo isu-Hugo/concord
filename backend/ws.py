@@ -143,9 +143,32 @@ async def _handle_joined(conn: Connection, msg: dict[str, Any]) -> None:
         await _broadcast(
             conn.user.room, {"type": "voice-peer-left", "user_id": conn.user.id}
         )
+        await _broadcast(
+            conn.user.room, {"type": "screen-stop", "user_id": conn.user.id}
+        )
         await _broadcast(conn.user.room, _presence(conn.user.room))
     elif mtype in ("offer", "answer", "ice"):
         await _relay(conn, mtype, msg)
+    elif mtype == "screen-start":
+        room = store.get_or_create(conn.user.room)
+        if conn.user.id not in room.voice:
+            await send(
+                conn.ws,
+                {"type": "error", "payload": {"code": "not_in_voice"}},
+            )
+            return
+        await _broadcast(
+            conn.user.room,
+            {
+                "type": "screen-start",
+                "user": {"id": conn.user.id, "nickname": conn.user.nickname},
+            },
+            exclude_user_id=conn.user.id,
+        )
+    elif mtype == "screen-stop":
+        await _broadcast(
+            conn.user.room, {"type": "screen-stop", "user_id": conn.user.id}
+        )
     elif mtype == "speaking":
         await _broadcast(
             conn.user.room,
@@ -158,8 +181,6 @@ async def _handle_joined(conn: Connection, msg: dict[str, Any]) -> None:
     elif mtype == "ping":
         await send(conn.ws, {"type": "pong"})
     else:
-        # Tipos de screen share (screen-*) serão tratados no milestone
-        # de screen; por ora, resposta de erro.
         await send(
             conn.ws, {"type": "error", "payload": {"code": "unknown_type", "type": mtype}}
         )
@@ -180,6 +201,7 @@ async def _relay(conn: Connection, mtype: str, msg: dict[str, Any]) -> None:
         {
             "type": mtype,
             "from": {"id": conn.user.id, "nickname": conn.user.nickname},
+            "kind": msg.get("kind", "voice"),
             "sdp": msg.get("sdp"),
             "candidate": msg.get("candidate"),
         },
@@ -208,5 +230,8 @@ async def _cleanup(conn: Connection) -> None:
     if room is not None:
         await _broadcast(
             room.name, {"type": "user-left", "user": {"id": conn.user.id}}
+        )
+        await _broadcast(
+            room.name, {"type": "screen-stop", "user_id": conn.user.id}
         )
     log.info("user left: %s", conn.user.id)
