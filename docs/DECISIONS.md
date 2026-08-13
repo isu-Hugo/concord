@@ -92,6 +92,8 @@ Estrutura base: `{type, room, user, payload}`.
   TURN via Cloudflare Calls entra no milestone `feat/turn`.
 - `voice-joined` (ack ao entrante, com membros atuais) + `voice-peer-joined`/
   `voice-peer-left` (eventos aos demais) + `presence` (sincronização de estado).
+- **`joined.users` inclui o próprio usuário**, igual ao `presence` (evita lista
+  de membros inconsistente até o primeiro `presence`/voice-join).
 - **Mute** local: `track.enabled = false` (mantém a conexão).
 
 ## TURN / Cloudflare Calls (milestone 3, 2026-08-12 — implementado, INATIVO)

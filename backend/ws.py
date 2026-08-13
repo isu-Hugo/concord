@@ -42,7 +42,6 @@ def _join_payload(room: rooms_mod.Room, self_id: str) -> dict[str, Any]:
         "users": [
             {"id": u.id, "nickname": u.nickname}
             for u in room.members.values()
-            if u.id != self_id
         ],
         "voice": list(room.voice),
         "history": storage.history(room.name, settings.HISTORY_LIMIT),

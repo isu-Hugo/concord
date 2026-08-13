@@ -44,7 +44,10 @@ async def test_join_receives_joined_with_history(server_url):
         assert joined["type"] == "joined"
         assert joined["self_id"]
         assert joined["room"] == "general"
-        assert joined["users"] == []
+        # users inclui o proprio usuário (consistente com presence)
+        assert joined["users"] == [
+            {"id": joined["self_id"], "nickname": "alice"}
+        ]
         assert joined["history"] == []
 
 
@@ -71,9 +74,11 @@ async def test_chat_broadcast_and_persistence(server_url):
 
         async with await open_ws(server_url) as bob:
             bob_joined = await join(bob, "bob")
-            assert bob_joined["users"] == [
-                {"id": alice_joined["self_id"], "nickname": "alice"}
-            ]
+            assert len(bob_joined["users"]) == 2
+            alice_public = {"id": alice_joined["self_id"], "nickname": "alice"}
+            bob_public = {"id": bob_joined["self_id"], "nickname": "bob"}
+            assert alice_public in bob_joined["users"]
+            assert bob_public in bob_joined["users"]
 
             au = await recv_until(alice, "user-joined")
             assert au["user"]["nickname"] == "bob"
