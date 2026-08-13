@@ -291,13 +291,23 @@ function renderScreenTile(userId, stream) {
     wrap = el("div", "screen-tile");
     wrap.id = `screen-${userId}`;
     wrap.appendChild(el("div", "screen-tile-name", state.members.get(userId)?.nickname || userId));
+    const video = document.createElement("video");
+    video.autoplay = true;
+    video.muted = userId === state.selfId;
+    wrap.appendChild(video);
+
+    const controls = el("div", "screen-tile-controls");
+    const maximizeBtn = el("button", null, "⛶ Maximizar");
+    maximizeBtn.addEventListener("click", () => {
+      const isMax = wrap.classList.toggle("maximized");
+      maximizeBtn.textContent = isMax ? "✕ Reduzir" : "⛶ Maximizar";
+    });
+    controls.appendChild(maximizeBtn);
+    wrap.appendChild(controls);
     container.appendChild(wrap);
   }
-  const video = wrap.querySelector("video") || document.createElement("video");
-  video.autoplay = true;
-  video.muted = userId === state.selfId;
+  const video = wrap.querySelector("video");
   video.srcObject = stream;
-  if (!video.parentElement) wrap.appendChild(video);
 }
 
 function syncShareButton(sharing) {
