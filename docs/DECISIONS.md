@@ -147,10 +147,19 @@ Estrutura base: `{type, room, user, payload}`.
   (`host`/`srflx`/`relay` — verde/ambar), `jitter`, `packetLoss` e `RTT`.
 - **Uso**: abrir as 2 abas na LAN, comparar com/sem fones e com/sem share para
   isolar o culpado real (loop de áudio entre abas, CPU de encode, ou rede).
+- **Conclusão (2026-08-12)**: testes reais via cloudflared (notebook + celular)
+  validaram voz e share normalmente. A voz "picotada" em **2 abas no mesmo PC**
+  é **alça de eco acústico** (limitação física, não bug): cada aba toca a voz
+  da outra nas caixas e o mic capta o retorno; o cancelamento de eco de cada
+  browser não cobre o áudio do outro browser (contextos separados). Mesmo
+  comportamento de Discord/Meet/Teams — múltiplos clientes no mesmo cômodo
+  exigem **fones de ouvido**.
 
 ## Limitações conhecidas (ver docs/deploy.md)
 
 - Áudio de apps externos não capturável no browser.
+- **2+ clientes no mesmo PC/cômodo sem fones**: alça de eco — voz
+  incompreensível. Limitação física; usar fones (ver seção de diagnóstico).
 - URL do túnel muda a cada restart (script imprime; upgrade p/ named tunnel
   exige domínio próprio).
 - Sem SLA no quick tunnel — ok para uso pessoal/time pequeno.

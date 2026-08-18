@@ -49,4 +49,5 @@ Veja [`docs/deploy.md`](docs/deploy.md) para detalhes e limites.
       (STUN-only por ora; ativação exige método de pagamento — ver `docs/deploy.md`).
 - [x] Milestone 4 — share de tela: mesh P2P com áudio da aba, PCs separados,
       sinalização com `kind: screen`.
-- [ ] Deploy final e validação via túnel.
+- [x] Deploy e validação via túnel (cloudflared: voz e share OK entre
+      notebook + celular).

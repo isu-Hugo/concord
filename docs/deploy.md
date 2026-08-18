@@ -80,6 +80,10 @@ indisponibilidade relatada — bom como fallback, não como produção.
 - **Áudio no share de tela**: o browser só captura áudio da **aba**
   compartilhada (Chrome/Firefox). Som de aplicações externas (ex.: Spotify no
   desktop) não é capturável via web — um app desktop seria necessário.
+- **2+ clientes no mesmo PC/cômodo**: alça de eco acústico quando todos usam
+  caixas + mic aberto — cada aba/device toca a voz dos demais e o mic capta o
+  retorno; o cancelamento de eco de um browser não cobre o áudio do outro.
+  **Solução**: fones de ouvido (ou um device por pessoa). Não é bug do Concord.
 - **Sem SLA** no quick tunnel — adequado para uso pessoal/time pequeno.
 - TURN grátis 1 TB/mês — folgado para < 20 usuários em voz + share ocasional.
 
@@ -91,3 +95,4 @@ indisponibilidade relatada — bom como fallback, não como produção.
 | Página abre mas mic/tela falham | acesso por HTTP (não secure) | usar a URL HTTPS do túnel ou `http://localhost` |
 | Voz/share não conectam entre remotos | NAT simétrico sem TURN (STUN-only) | tentar rede diferente; ativar TURN quando houver cartão (ver seção TURN) |
 | URL antiga não responde | túnel reiniciado | rodar `start.sh` de novo e compartilhar a URL nova |
+| Voz "picotada"/incompreensível em 2 abas no mesmo PC | **alça de eco acústico** (limitação física) | usar fones de ouvido; separar alto-falante/mic (ex.: celular + notebook) |
